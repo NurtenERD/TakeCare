@@ -1,0 +1,204 @@
+Stappenplan JavaFX-interface bouwen voor de ZorgApp
+
+Doel
+Het doel is om naast de bestaande consoleversie een eenvoudige JavaFX-interface te bouwen.
+De bestaande modelklassen blijven zoveel mogelijk hetzelfde. De interface gebruikt dus de
+code die al bestaat voor patienten, gebruikersrollen, medicatie, consulten en allergieen.
+
+
+1. Voorbereiding
+
+Controleer eerst of JavaFX beschikbaar is in IntelliJ.
+
+Nodig:
+- JDK
+- JavaFX SDK
+- De bestaande map src/Zorgapp
+
+Belangrijk:
+JavaFX zit niet standaard in moderne JDK-versies. Daarom moet de JavaFX SDK apart worden
+toegevoegd aan het project.
+
+
+2. JavaFX SDK koppelen in IntelliJ
+
+1. Download de JavaFX SDK van OpenJFX.
+2. Pak het zipbestand uit op een vaste plek, bijvoorbeeld:
+   C:/javafx-sdk
+3. Open IntelliJ.
+4. Ga naar File > Project Structure.
+5. Ga naar Libraries.
+6. Voeg de map lib uit de JavaFX SDK toe.
+7. Controleer dat de JavaFX jar-bestanden zichtbaar zijn.
+
+Voor runnen is ook een VM option nodig:
+
+--module-path "C:/javafx-sdk/lib" --add-modules javafx.controls,javafx.fxml
+
+Pas het pad aan als JavaFX ergens anders staat.
+
+
+3. Nieuwe startklasse maken
+
+Maak een nieuwe class:
+
+src/Zorgapp/app/ZorgappFX.java
+
+Deze class wordt het startpunt van de JavaFX-versie.
+De bestaande class Zorgapp.java blijft bestaan voor de consoleversie.
+
+De nieuwe class moet erven van Application:
+
+public class ZorgappFX extends Application
+
+De main-methode roept launch(args) aan.
+De start-methode maakt het hoofdvenster.
+
+
+4. Rol kiezen
+
+Maak bovenaan het scherm een keuzelijst voor rollen.
+
+Rollen:
+- Huisarts
+- Apotheker
+- Fysio
+- Tandarts
+
+Na het kiezen van een rol wordt een passend User-object gemaakt:
+- HuisartsUser
+- ApothekerUser
+- FysioUser
+- TandartsUser
+
+Zo blijft de bestaande rollenlogica bruikbaar.
+
+
+5. PatientManager gebruiken
+
+Maak in de JavaFX-class een PatientManager aan:
+
+private final PatientManager patientManager = new PatientManager();
+
+Deze manager bevat de voorbeeldpatienten.
+Gebruik patientManager.getPatients() om de patienten in de interface te tonen.
+
+
+6. Hoofdscherm indelen
+
+Gebruik bijvoorbeeld een BorderPane:
+
+- Boven: rolkeuze en huidige gebruiker
+- Links: patientenlijst
+- Midden: gegevens van de geselecteerde patient
+
+Geschikte JavaFX-onderdelen:
+- BorderPane voor de hoofdindeling
+- HBox voor de bovenbalk
+- ListView voor de patientenlijst
+- GridPane voor patientgegevens
+- Label voor losse gegevens
+- Button voor acties
+
+
+7. Patientenlijst tonen
+
+Gebruik een ListView<Patient>.
+
+In de lijst toon je bijvoorbeeld:
+
+id - voornaam achternaam
+
+Wanneer de gebruiker een patient selecteert:
+1. Haal het patient-id op.
+2. Roep patientManager.selectPatientById(id) aan.
+3. Vernieuw de gegevens op het scherm.
+
+
+8. Patientgegevens tonen
+
+Toon minimaal:
+- naam
+- leeftijd
+- lengte
+- gewicht
+- BMI
+- aantal medicaties
+- aantal consulten
+- aantal allergieen
+
+Deze informatie komt uit de bestaande Patient-class.
+
+Voorbeelden:
+- patient.getFirstName()
+- patient.getSurname()
+- patient.getAge()
+- patient.getHeight()
+- patient.getWeight()
+- patient.calculateBmi()
+
+
+9. Eerste basisversie testen
+
+De eerste versie is klaar als dit werkt:
+
+1. De applicatie start als JavaFX-venster.
+2. De gebruiker kan een rol kiezen.
+3. De patientenlijst wordt getoond.
+4. Een patient kan geselecteerd worden.
+5. De patientgegevens en BMI worden zichtbaar.
+
+Voeg nog geen ingewikkelde functies toe voordat deze basis goed werkt.
+
+
+10. Daarna uitbreiden
+
+Als de basisversie werkt, kan de interface stap voor stap worden uitgebreid.
+
+Mogelijke uitbreidingen:
+- Medicatie bekijken
+- Dosering aanpassen
+- Consulten bekijken
+- Consult schrijven
+- Allergieen bekijken
+- Knoppen uitschakelen op basis van de gekozen rol
+- Een nettere layout met CSS
+
+
+11. Rolrechten toepassen
+
+Gebruik de bestaande methodes uit User:
+
+- canOpenMedicationMenu()
+- canAdjustMedicationDosage()
+- canViewMedication(medication)
+- canOpenConsultMenu()
+- canViewConsult(consult)
+- canWriteConsult()
+- canWriteSensitiveConsult()
+- canViewAllergies()
+
+Hiermee kan de interface bepalen welke knoppen zichtbaar of actief zijn.
+
+
+12. Project controleren
+
+Controleer na elke grote stap of het project compileert.
+
+Voor de consoleversie kan dat met:
+
+javac -d out-check alle-java-bestanden-uit-src
+
+Voor de JavaFX-versie moet JavaFX ook worden meegegeven via module-path.
+
+Voorbeeld:
+
+javac --module-path "C:/javafx-sdk/lib" --add-modules javafx.controls,javafx.fxml -d out-check alle-java-bestanden-uit-src
+
+
+13. Belangrijke afspraak
+
+Bouw de JavaFX-interface naast de consoleversie.
+Verwijder Zorgapp.java en Administration.java niet meteen.
+
+Zo blijft de oude versie werken terwijl de nieuwe interface wordt gebouwd.

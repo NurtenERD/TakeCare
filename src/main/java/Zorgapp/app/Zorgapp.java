@@ -1,0 +1,71 @@
+package Zorgapp.app;
+
+import Zorgapp.menu.Administration;
+import Zorgapp.model.ApothekerUser;
+import Zorgapp.model.FysioUser;
+import Zorgapp.model.HuisartsUser;
+import Zorgapp.model.TandartsUser;
+import Zorgapp.model.User;
+import Zorgapp.model.UserRole;
+
+import java.util.Scanner;
+
+public class Zorgapp {
+    public static void main(String[] args) {
+        Scanner scanner = new Scanner(System.in);
+        UserRole selectedRole = chooseRole(scanner);
+        if (selectedRole == null) {
+            scanner.close();
+            return;
+        }
+        User user = createUser(selectedRole);
+
+        System.out.format("Current user: [%d] %s - rol: %s%n",
+                user.getUserID(),
+                user.getUserName(),
+                user.getRole());
+
+        Administration administration = new Administration(user);
+        administration.menu(scanner);
+        scanner.close();
+    }
+
+    private static UserRole chooseRole(Scanner scanner) {
+        while (true) {
+            System.out.println("Kies een rol:");
+            System.out.println("1: Huisarts");
+            System.out.println("2: Apotheker");
+            System.out.println("3: Fysio");
+            System.out.println("4: Tandarts");
+            System.out.print("Maak een keuze: ");
+
+            if (!scanner.hasNextLine()) {
+                System.out.println("Geen invoer ontvangen. Programma stopt.");
+                return null;
+            }
+
+            String input = scanner.nextLine().trim();
+            switch (input) {
+                case "1":
+                    return UserRole.HUISARTS;
+                case "2":
+                    return UserRole.APOTHEKER;
+                case "3":
+                    return UserRole.FYSIO;
+                case "4":
+                    return UserRole.TANDARTS;
+                default:
+                    System.out.println("Ongeldige keuze. Kies 1 t/m 4.");
+            }
+        }
+    }
+
+    private static User createUser(UserRole role) {
+        return switch (role) {
+            case HUISARTS -> new HuisartsUser(1, "Eric Veldman");
+            case APOTHEKER -> new ApothekerUser(2, "Jan Broekhuizen");
+            case FYSIO -> new FysioUser(3, "Sanne Koelewijn");
+            case TANDARTS -> new TandartsUser(4, "Eva Kok");
+        };
+    }
+}
