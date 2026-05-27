@@ -1,9 +1,7 @@
-module com.example.demo {
+module zorgapp {
     requires javafx.controls;
     requires javafx.fxml;
 
-    opens com.example.demo to javafx.fxml;
-    exports com.example.demo;
     exports Zorgapp.app;
     exports Zorgapp.model;
 }
