@@ -1,16 +1,18 @@
 package Zorgapp.app;
 
 import Zorgapp.menu.Administration;
-import Zorgapp.model.ApothekerUser;
-import Zorgapp.model.FysioUser;
-import Zorgapp.model.HuisartsUser;
-import Zorgapp.model.TandartsUser;
+import Zorgapp.menu.MenuPrinter;
+import Zorgapp.menu.RoleMenuOption;
 import Zorgapp.model.User;
+import Zorgapp.model.UserFactory;
 import Zorgapp.model.UserRole;
 
 import java.util.Scanner;
 
 public class Zorgapp {
+    private static final UserFactory USER_FACTORY = new UserFactory();
+    private static final MenuPrinter MENU_PRINTER = new MenuPrinter();
+
     public static void main(String[] args) {
         Scanner scanner = new Scanner(System.in);
         UserRole selectedRole = chooseRole(scanner);
@@ -18,7 +20,7 @@ public class Zorgapp {
             scanner.close();
             return;
         }
-        User user = createUser(selectedRole);
+        User user = USER_FACTORY.createUser(selectedRole);
 
         System.out.format("Current user: [%d] %s - rol: %s%n",
                 user.getUserID(),
@@ -32,12 +34,7 @@ public class Zorgapp {
 
     private static UserRole chooseRole(Scanner scanner) {
         while (true) {
-            System.out.println("Kies een rol:");
-            System.out.println("1: Huisarts");
-            System.out.println("2: Apotheker");
-            System.out.println("3: Fysio");
-            System.out.println("4: Tandarts");
-            System.out.print("Maak een keuze: ");
+            MENU_PRINTER.printRoleMenu();
 
             if (!scanner.hasNextLine()) {
                 System.out.println("Geen invoer ontvangen. Programma stopt.");
@@ -45,27 +42,12 @@ public class Zorgapp {
             }
 
             String input = scanner.nextLine().trim();
-            switch (input) {
-                case "1":
-                    return UserRole.HUISARTS;
-                case "2":
-                    return UserRole.APOTHEKER;
-                case "3":
-                    return UserRole.FYSIO;
-                case "4":
-                    return UserRole.TANDARTS;
-                default:
-                    System.out.println("Ongeldige keuze. Kies 1 t/m 4.");
+            RoleMenuOption option = RoleMenuOption.fromChoice(input);
+            if (option != null) {
+                return option.getRole();
             }
+            System.out.println("Ongeldige keuze. Kies 1 t/m 4.");
         }
     }
 
-    private static User createUser(UserRole role) {
-        return switch (role) {
-            case HUISARTS -> new HuisartsUser(1, "Eric Veldman");
-            case APOTHEKER -> new ApothekerUser(2, "Jan Broekhuizen");
-            case FYSIO -> new FysioUser(3, "Sanne Koelewijn");
-            case TANDARTS -> new TandartsUser(4, "Eva Kok");
-        };
-    }
 }

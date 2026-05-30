@@ -43,7 +43,7 @@ public enum UserRole {
     }
 
     public boolean canViewAllergies() {
-        return this == TANDARTS || this == APOTHEKER;
+        return this == TANDARTS || this == APOTHEKER || this == HUISARTS;
     }
 
     public boolean canOpenMedicationMenu() {

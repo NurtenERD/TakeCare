@@ -19,19 +19,35 @@ public abstract class User {
 
     public abstract UserRole getRole();
 
-    public abstract boolean canOpenMedicationMenu();
+    public boolean canOpenMedicationMenu() {
+        return getRole().canOpenMedicationMenu();
+    }
 
-    public abstract boolean canAdjustMedicationDosage();
+    public boolean canAdjustMedicationDosage() {
+        return getRole().canAdjustMedicationDosage();
+    }
 
-    public abstract boolean canViewMedication(Medication medication);
+    public boolean canViewMedication(Medication medication) {
+        return getRole().canViewMedication(medication);
+    }
 
-    public abstract boolean canOpenConsultMenu();
+    public boolean canOpenConsultMenu() {
+        return getRole().canOpenConsultMenu();
+    }
 
-    public abstract boolean canViewConsult(Consult consult);
+    public boolean canViewConsult(Consult consult) {
+        return getRole().canViewConsult(consult);
+    }
 
-    public abstract boolean canWriteConsult();
+    public boolean canWriteConsult() {
+        return getRole().canWriteConsult();
+    }
 
-    public abstract boolean canWriteSensitiveConsult();
+    public boolean canWriteSensitiveConsult() {
+        return getRole().canWriteSensitiveConsult();
+    }
 
-    public abstract boolean canViewAllergies();
+    public boolean canViewAllergies() {
+        return getRole().canViewAllergies();
+    }
 }

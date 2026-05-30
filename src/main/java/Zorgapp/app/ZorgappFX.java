@@ -1,15 +1,13 @@
 package Zorgapp.app;
 
-import Zorgapp.model.ApothekerUser;
 import Zorgapp.model.Consult;
-import Zorgapp.model.FysioUser;
-import Zorgapp.model.HuisartsUser;
 import Zorgapp.model.Medication;
 import Zorgapp.model.Patient;
 import Zorgapp.model.PatientManager;
-import Zorgapp.model.TandartsUser;
 import Zorgapp.model.User;
+import Zorgapp.model.UserFactory;
 import Zorgapp.model.UserRole;
+import Zorgapp.service.PatientDossierService;
 import javafx.application.Application;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -49,6 +47,8 @@ import java.util.Optional;
 
 public class ZorgappFX extends Application {
     private final PatientManager patientManager = new PatientManager();
+    private final PatientDossierService dossierService = new PatientDossierService();
+    private final UserFactory userFactory = new UserFactory();
 
     private User currentUser;
     private Patient selectedPatient;
@@ -102,7 +102,7 @@ public class ZorgappFX extends Application {
 
     @Override
     public void start(Stage stage) {
-        currentUser = createUser(UserRole.HUISARTS);
+        currentUser = userFactory.createUser(UserRole.HUISARTS);
 
         BorderPane root = new BorderPane();
         root.setTop(createTopBar());
@@ -116,7 +116,7 @@ public class ZorgappFX extends Application {
 
         Scene scene = new Scene(root, 1120, 740);
         scene.getStylesheets().add(ZorgappFX.class.getResource("zorgapp.css").toExternalForm());
-        stage.setTitle("ZorgApp JavaFX");
+        stage.setTitle("Zorg-Dashboard");
         stage.setMinWidth(1100);
         stage.setMinHeight(720);
         stage.setScene(scene);
@@ -153,7 +153,7 @@ public class ZorgappFX extends Application {
         roleChoice.setValue(currentUser.getRole());
         roleChoice.valueProperty().addListener((observable, oldRole, newRole) -> {
             if (newRole != null) {
-                currentUser = createUser(newRole);
+                currentUser = userFactory.createUser(newRole);
                 refreshAll();
             }
         });
@@ -787,8 +787,7 @@ public class ZorgappFX extends Application {
 
         try {
             double newDosage = Double.parseDouble(dosageInput.get().trim().replace(',', '.'));
-            selectedPatient.getMedicationManager().updateMedication(
-                    medication.getId(), medication.getType(), medication.getName(), newDosage);
+            dossierService.updateMedicationDosage(selectedPatient, medication, newDosage);
             refreshAll();
             showMedications();
         } catch (IllegalArgumentException e) {
@@ -853,9 +852,9 @@ public class ZorgappFX extends Application {
             return;
         }
 
-        selectedPatient.getConsultManager().addConsult(
-                currentUser.getUserName(),
-                currentUser.getRole(),
+        dossierService.writeConsult(
+                selectedPatient,
+                currentUser,
                 note,
                 sensitiveCheck.isSelected() && currentUser.canWriteSensitiveConsult());
         refreshAll();
@@ -882,42 +881,21 @@ public class ZorgappFX extends Application {
     }
 
     private List<Medication> getVisibleMedications() {
-        List<Medication> visible = new ArrayList<>();
         if (!hasSelectedPatient()) {
-            return visible;
+            return List.of();
         }
-        for (Medication medication : selectedPatient.getMedicationManager().getMedications()) {
-            if (currentUser.canViewMedication(medication)) {
-                visible.add(medication);
-            }
-        }
-        return visible;
+        return dossierService.getVisibleMedications(selectedPatient, currentUser);
     }
 
     private List<Consult> getVisibleConsults() {
-        List<Consult> visible = new ArrayList<>();
         if (!hasSelectedPatient()) {
-            return visible;
+            return List.of();
         }
-        for (Consult consult : selectedPatient.getConsultManager().getConsults()) {
-            if (currentUser.canViewConsult(consult)) {
-                visible.add(consult);
-            }
-        }
-        return visible;
-    }
-
-    private User createUser(UserRole role) {
-        return switch (role) {
-            case HUISARTS -> new HuisartsUser(1, "Eric Veldman");
-            case APOTHEKER -> new ApothekerUser(2, "Jan Broekhuizen");
-            case FYSIO -> new FysioUser(3, "Sanne Koelewijn");
-            case TANDARTS -> new TandartsUser(4, "Eva Kok");
-        };
+        return dossierService.getVisibleConsults(selectedPatient, currentUser);
     }
 
     private String getProfileDisplayName(UserRole role) {
-        User user = createUser(role);
+        User user = userFactory.createUser(role);
         return String.format("%s - %s", user.getUserName(), role.getDisplayName());
     }
 

@@ -5,33 +5,26 @@ import Zorgapp.model.Medication;
 import Zorgapp.model.Patient;
 import Zorgapp.model.PatientManager;
 import Zorgapp.model.User;
+import Zorgapp.service.PatientDossierService;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
 
 public class Administration {
-    static final int STOP = 0;
-    static final int PATIENT_MENU = 1;
-    static final int BACK = 0;
-    static final int VIEW = 1;
-    static final int BMI = 2;
-    static final int LIST = 3;
-    static final int MEDICATIONS = 4;
-    static final int UPDATE_DOSAGE = 5;
-    static final int VIEW_CONSULTS = 6;
-    static final int WRITE_CONSULT = 7;
-    static final int VIEW_ALLERGIES = 8;
-    static final int NO_INPUT = -2;
+    static final int NO_INPUT = ConsoleInput.NO_INPUT;
 
     private final PatientManager patientManager;
     private final User currentUser;
     private final MenuPrinter menuPrinter;
+    private final ConsoleInput input;
+    private final PatientDossierService dossierService;
 
     public Administration(User user) {
         currentUser = user;
         patientManager = new PatientManager();
         menuPrinter = new MenuPrinter();
+        input = new ConsoleInput();
+        dossierService = new PatientDossierService();
     }
 
     public void menu(Scanner scanner) {
@@ -39,36 +32,38 @@ public class Administration {
 
         while (nextCycle) {
             menuPrinter.printMainMenu();
-            int choice = readChoice(scanner);
+            int choice = input.readChoice(scanner);
             if (choice == NO_INPUT) {
                 break;
             }
-            nextCycle = handleMainChoice(choice, scanner);
+            MainMenuOption option = MainMenuOption.fromChoice(choice);
+            nextCycle = handleMainChoice(option, scanner);
         }
     }
 
-    private boolean handleMainChoice(int choice, Scanner scanner) {
-        switch (choice) {
-            case STOP:
-                return false;
-            case PATIENT_MENU:
+    private boolean handleMainChoice(MainMenuOption option, Scanner scanner) {
+        if (option == null) {
+            System.out.println("Keuze is ongeldig. Kies 0 of 1.");
+            return true;
+        }
+
+        return switch (option) {
+            case STOP -> false;
+            case PATIENT_MENU -> {
                 patientMenu(scanner);
-                return true;
-            default:
-                System.out.println("Keuze is ongeldig. Kies 0 of 1.");
-                return true;
-        }
+                yield true;
+            }
+        };
     }
 
-    private boolean isChoiceAvailableForRole(int choice) {
-        return switch (choice) {
+    private boolean isChoiceAvailableForRole(PatientMenuOption option) {
+        return switch (option) {
             case BACK, VIEW, BMI, LIST -> true;
             case MEDICATIONS -> currentUser.canOpenMedicationMenu();
             case UPDATE_DOSAGE -> currentUser.canAdjustMedicationDosage();
             case VIEW_CONSULTS -> currentUser.canOpenConsultMenu();
             case WRITE_CONSULT -> currentUser.canWriteConsult();
             case VIEW_ALLERGIES -> currentUser.canViewAllergies();
-            default -> false;
         };
     }
 
@@ -76,19 +71,20 @@ public class Administration {
         boolean inPatientMenu = true;
 
         while (inPatientMenu) {
-            menuPrinter.printPatientMenu(patientManager.getCurrentPatient(), currentUser);
-            int choice = readChoice(scanner);
+            menuPrinter.printPatientMenu(currentPatient(), currentUser);
+            int choice = input.readChoice(scanner);
 
             if (choice == NO_INPUT) {
                 break;
             }
 
-            if (choice < 0 || !isChoiceAvailableForRole(choice)) {
+            PatientMenuOption option = PatientMenuOption.fromChoice(choice);
+            if (choice < 0 || option == null || !isChoiceAvailableForRole(option)) {
                 System.out.println("Deze optie is niet beschikbaar.");
                 continue;
             }
 
-            switch (choice) {
+            switch (option) {
                 case BACK -> inPatientMenu = false;
                 case VIEW -> showCurrentPatientData();
                 case BMI -> showCurrentPatientBmi();
@@ -98,46 +94,47 @@ public class Administration {
                 case VIEW_CONSULTS -> showVisibleConsults();
                 case WRITE_CONSULT -> writeConsult(scanner);
                 case VIEW_ALLERGIES -> showAllergies();
-                default -> System.out.println("Keuze is ongeldig. Kies 0 t/m 8.");
             }
         }
     }
 
+    private Patient currentPatient() {
+        return patientManager.getCurrentPatient();
+    }
+
     private void showCurrentPatientData() {
-        patientManager.getCurrentPatient().viewData();
+        currentPatient().viewData();
     }
 
     private void showCurrentPatientBmi() {
         System.out.printf("BMI van %s: %.1f%n",
-                patientManager.getCurrentPatient().fullName(),
-                patientManager.getCurrentPatient().calculateBmi());
+                currentPatient().fullName(),
+                currentPatient().calculateBmi());
     }
 
     private void printPatients(Scanner scanner) {
-        menuPrinter.printPatientsHeader();
-        for (Patient patient : patientManager.getPatients()) {
-            System.out.printf("[%d] %s%n", patient.getId(), patient.fullName());
-        }
+        menuPrinter.printPatients(patientManager.getPatients());
         selectPatient(scanner);
     }
 
     private void selectPatient(Scanner scanner) {
         System.out.print("Voer een patient-id in: ");
-        int selectedId = readChoice(scanner);
+        int selectedId = input.readChoice(scanner);
 
         if (selectedId == NO_INPUT || selectedId < 0) {
             return;
         }
 
         if (patientManager.selectPatientById(selectedId)) {
-            System.out.println("Gekozen patient: " + patientManager.getCurrentPatient().fullName());
+            System.out.println("Gekozen patient: " + currentPatient().fullName());
         } else {
             System.out.println("Patient niet gevonden.");
         }
     }
 
     private void showVisibleMedications() {
-        List<Medication> visibleMedications = getVisibleMedications();
+        List<Medication> visibleMedications = dossierService.getVisibleMedications(
+                currentPatient(), currentUser);
 
         if (visibleMedications.isEmpty()) {
             System.out.println("Geen zichtbare medicatie voor deze rol.");
@@ -158,45 +155,27 @@ public class Administration {
 
         showVisibleMedications();
         System.out.print("Voer de medicatie-id in: ");
-        int medicationId = readChoice(scanner);
-        Medication medication = findVisibleMedicationById(medicationId);
+        int medicationId = input.readChoice(scanner);
+        Medication medication = dossierService.findVisibleMedicationById(
+                currentPatient(), currentUser, medicationId);
         if (medication == null) {
             System.out.println("Medicatie niet gevonden of niet toegankelijk.");
             return;
         }
 
         System.out.print("Voer de nieuwe dosering in mg in: ");
-        double newDosage = readDouble(scanner);
+        double newDosage = input.readDouble(scanner);
         if (Double.isNaN(newDosage)) {
             return;
         }
 
-        patientManager.getCurrentPatient().getMedicationManager().updateMedication(
-                medicationId, medication.getType(), medication.getName(), newDosage);
+        dossierService.updateMedicationDosage(currentPatient(), medication, newDosage);
         System.out.println("Dosering aangepast.");
     }
 
-    private List<Medication> getVisibleMedications() {
-        List<Medication> visibleMedications = new ArrayList<>();
-        for (Medication medication : patientManager.getCurrentPatient().getMedicationManager().getMedications()) {
-            if (currentUser.canViewMedication(medication)) {
-                visibleMedications.add(medication);
-            }
-        }
-        return visibleMedications;
-    }
-
-    private Medication findVisibleMedicationById(int id) {
-        for (Medication medication : getVisibleMedications()) {
-            if (medication.getId() == id) {
-                return medication;
-            }
-        }
-        return null;
-    }
-
     private void showVisibleConsults() {
-        List<Consult> visibleConsults = getVisibleConsults();
+        List<Consult> visibleConsults = dossierService.getVisibleConsults(
+                currentPatient(), currentUser);
 
         if (visibleConsults.isEmpty()) {
             System.out.println("Geen zichtbare consulten voor deze rol.");
@@ -228,20 +207,9 @@ public class Administration {
         }
 
         boolean sensitive = currentUser.canWriteSensitiveConsult()
-                && askYesNo(scanner, "Is dit consult gevoelig? (j/n): ");
-        patientManager.getCurrentPatient().getConsultManager().addConsult(
-                currentUser.getUserName(), currentUser.getRole(), note, sensitive);
+                && input.askYesNo(scanner, "Is dit consult gevoelig? (j/n): ");
+        dossierService.writeConsult(currentPatient(), currentUser, note, sensitive);
         System.out.println("Consult opgeslagen.");
-    }
-
-    private List<Consult> getVisibleConsults() {
-        List<Consult> visibleConsults = new ArrayList<>();
-        for (Consult consult : patientManager.getCurrentPatient().getConsultManager().getConsults()) {
-            if (currentUser.canViewConsult(consult)) {
-                visibleConsults.add(consult);
-            }
-        }
-        return visibleConsults;
     }
 
     private void showAllergies() {
@@ -250,7 +218,7 @@ public class Administration {
             return;
         }
 
-        List<String> allergies = patientManager.getCurrentPatient().getAllergies();
+        List<String> allergies = currentPatient().getAllergies();
         if (allergies.isEmpty()) {
             System.out.println("Geen allergieen bekend.");
             return;
@@ -262,48 +230,4 @@ public class Administration {
         }
     }
 
-    private int readChoice(Scanner scanner) {
-        if (!scanner.hasNextLine()) {
-            System.out.println("Geen invoer ontvangen. Programma stopt.");
-            return NO_INPUT;
-        }
-
-        try {
-            return Integer.parseInt(scanner.nextLine().trim());
-        } catch (NumberFormatException e) {
-            System.out.println("Ongeldige invoer. Gebruik alleen cijfers.");
-            return -1;
-        }
-    }
-
-    private double readDouble(Scanner scanner) {
-        if (!scanner.hasNextLine()) {
-            System.out.println("Geen invoer ontvangen. Terug naar het menu.");
-            return Double.NaN;
-        }
-
-        try {
-            return Double.parseDouble(scanner.nextLine().trim().replace(',', '.'));
-        } catch (NumberFormatException e) {
-            System.out.println("Ongeldige invoer. Gebruik een geldig getal.");
-            return Double.NaN;
-        }
-    }
-
-    private boolean askYesNo(Scanner scanner, String prompt) {
-        while (true) {
-            System.out.print(prompt);
-            if (!scanner.hasNextLine()) {
-                return false;
-            }
-            String answer = scanner.nextLine().trim().toLowerCase();
-            if ("j".equals(answer) || "ja".equals(answer)) {
-                return true;
-            }
-            if ("n".equals(answer) || "nee".equals(answer)) {
-                return false;
-            }
-            System.out.println("Antwoord met j of n.");
-        }
-    }
 }
