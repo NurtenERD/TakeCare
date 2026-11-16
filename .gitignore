@@ -3,6 +3,12 @@ target/
 !**/src/main/**/target/
 !**/src/test/**/target/
 .kotlin
+.idea/
+out/
+*.class
+*.log
+*.tmp
+Thumbs.db
 
 ### IntelliJ IDEA ###
 .idea/modules.xml
